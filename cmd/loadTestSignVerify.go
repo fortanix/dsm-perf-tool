@@ -81,9 +81,10 @@ func signVerifyLoadTest() {
 }
 
 func sign(client *sdkms.Client) (*sdkms.SignResponse, time.Duration, profilingMetricStr, error) {
+	hashAlg := sdkms.DigestAlgorithmSha256
 	req := sdkms.SignRequest{
 		Data:    someBlob([]byte(SIGN_EXAMPLE_DATA)),
-		HashAlg: sdkms.DigestAlgorithmSha256,
+		HashAlg: &hashAlg,
 		Key:     sdkms.SobjectByID(signKeyID),
 	}
 
@@ -100,10 +101,11 @@ func sign(client *sdkms.Client) (*sdkms.SignResponse, time.Duration, profilingMe
 }
 
 func verify(client *sdkms.Client, sr sdkms.SignResponse) (*sdkms.VerifyResponse, time.Duration, profilingMetricStr, error) {
+	hashAlg := sdkms.DigestAlgorithmSha256
 	req := sdkms.VerifyRequest{
 		Signature: sr.Signature,
 		Key:       sdkms.SobjectByID(signKeyID),
-		HashAlg:   sdkms.DigestAlgorithmSha256,
+		HashAlg:   &hashAlg,
 		Data:      someBlob([]byte(SIGN_EXAMPLE_DATA)),
 	}
 
