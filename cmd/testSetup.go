@@ -105,6 +105,8 @@ func testSetup() {
 
 	appCred, err := client.GetAppCredential(ctx, app.AppID)
 	checkErr("get app's credential", err)
+	testAPIKey, err := encodeAPIKey(app, appCred)
+	checkErr("encode app's API key", err)
 
 	// create an EC-NistP256 key
 	ecNistP256Curve := sdkms.EllipticCurveNistP256
@@ -211,7 +213,7 @@ func testSetup() {
 	fmt.Printf("export TEST_ACCT_ID=%v\n", acct.AcctID)
 	fmt.Printf("export TEST_GROUP_ID=%v\n", group.GroupID)
 	fmt.Printf("export TEST_APP_ID=%v\n", app.AppID)
-	fmt.Printf("export TEST_API_KEY=%v\n", encodeAPIKey(app, appCred))
+	fmt.Printf("export TEST_API_KEY=%v\n", testAPIKey)
 	fmt.Printf("export TEST_RSA_KEY_ID=%v\n", *rsaKey.Kid)
 	fmt.Printf("export TEST_RSA_4096_KEY_ID=%v\n", *rsa4096Key.Kid)
 	fmt.Printf("export TEST_EC_NIST_P256_KEY_ID=%v\n", *ecNistP256Key.Kid)
@@ -228,8 +230,22 @@ func testSetup() {
 func someString(s string) *string                           { return &s }
 func someKeyOps(s sdkms.KeyOperations) *sdkms.KeyOperations { return &s }
 
-func encodeAPIKey(app *sdkms.App, appCred *sdkms.AppCredentialResponse) string {
-	return base64.URLEncoding.EncodeToString([]byte(fmt.Sprintf("%v:%v", app.AppID, *appCred.Credential.Secret)))
+func encodeAPIKey(app *sdkms.App, appCred *sdkms.AppCredentialResponse) (string, error) {
+	credential := appCred.Credential
+	var credentials []sdkms.OneAppCredential
+	switch {
+	case credential.One != nil:
+		credentials = []sdkms.OneAppCredential{*credential.One}
+	case credential.All != nil:
+		credentials = *credential.All
+	}
+
+	for _, candidate := range credentials {
+		if candidate.Secret != nil {
+			return base64.URLEncoding.EncodeToString([]byte(app.AppID + ":" + string(*candidate.Secret))), nil
+		}
+	}
+	return "", fmt.Errorf("app %s has no secret credential", app.AppID)
 }
 
 func createPlugin(client *sdkms.Client, ctx context.Context, groupID string, name string, code string) (*sdkms.Plugin, error) {
